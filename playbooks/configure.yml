@@ -1,0 +1,15 @@
+# Apply the wanted settings (group_vars/wireless_display/vars.yml and
+# group_vars/all/site.yml). Changes only what differs; a second run reports
+# "ok". Stops if the receiver changed a setting it was not asked to change.
+# Takes no backup itself: run backup.yml first, or use site.yml.
+#
+# Run:  ansible-playbook playbooks/configure.yml
+# Dry run (reads and compares, changes nothing):  add --check
+- name: ScreenBeam 960 receivers
+  hosts: screenbeam_960
+  gather_facts: false
+  tasks:
+    - name: Receiver settings (web page)
+      ansible.builtin.include_role:
+        name: screenbeam
+        tasks_from: configure

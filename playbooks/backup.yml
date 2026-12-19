@@ -1,0 +1,13 @@
+# Back up every value each receiver reports to backups/screenbeam_960/ (JSON).
+# READ-ONLY on the receiver. With --check nothing is saved.
+#
+# Run:  ansible-playbook playbooks/backup.yml
+# Label the file:  add -e backup_label=before
+- name: ScreenBeam 960 receivers
+  hosts: screenbeam_960
+  gather_facts: false
+  tasks:
+    - name: Back up every setting (JSON)
+      ansible.builtin.include_role:
+        name: screenbeam
+        tasks_from: backup

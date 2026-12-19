@@ -1,0 +1,19 @@
+# Set the standard web page password (user Administrator, which cannot be
+# renamed here). Logs in with the vault password or, on a new receiver, the
+# factory one. A second run changes nothing.
+
+- name: Check required settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Set the admin password if it is not the standard one yet
+  ansible.builtin.include_tasks: lmi.yml
+  vars:
+    lmi_action: apply
+    lmi_params:
+      settings: {}
+      admin_password: "{{ screenbeam_admin_password }}"
+
+- name: Report the result
+  ansible.builtin.debug:
+    msg: "{{ 'Admin password set to the standard one' if lmi.changed else 'Admin password already standard' }}"
+  changed_when: lmi.changed

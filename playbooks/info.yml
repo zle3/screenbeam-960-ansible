@@ -1,0 +1,11 @@
+# Read each receiver's model, firmware and network details. READ-ONLY.
+#
+# Run:  ansible-playbook playbooks/info.yml
+- name: ScreenBeam 960 receivers
+  hosts: screenbeam_960
+  gather_facts: false
+  tasks:
+    - name: Read info from the web page
+      ansible.builtin.include_role:
+        name: screenbeam
+        tasks_from: info

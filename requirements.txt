@@ -1,0 +1,3 @@
+# Python packages for the control machine. Nothing else is needed: no Galaxy
+# collections, no extra Python modules (the helper uses the standard library).
+ansible-core>=2.16

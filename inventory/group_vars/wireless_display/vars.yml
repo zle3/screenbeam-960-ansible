@@ -1,0 +1,106 @@
+# What every wireless display receiver (the box behind a meeting-room TV)
+# should do. The platform role (roles/screenbeam) turns these into device
+# settings. Field names and codes: docs/screenbeam-960-settings.md.
+#
+# Naming: the inventory name is the receiver's network host name, e.g.
+# sb-example-meeting-101. display_name (per host, in hosts.yml) is what people
+# see in Windows' Win+K list and on the TV, e.g. "Meeting 101".
+# Any value here can be overridden for one receiver in hosts.yml.
+
+# --- Sharing ---
+# single = one presenter at a time; quick_switch = a new presenter takes over.
+wd_sharing_mode: single
+# PIN on the TV before a laptop can connect.
+wd_pin_required: true
+# random = a new PIN shown on the TV; static = always vault_screenbeam_static_pin.
+wd_pin_type: random
+# Ask for the PIN on every connection (true) or only the first time a laptop
+# pairs (false).
+wd_pin_every_connection: true
+# 4 or 8.
+wd_pin_digits: 4
+# Apple devices (AirPlay). Off: only Windows/Android Miracast.
+wd_airplay: false
+
+# --- Security ---
+# USB port: disable, firmware_only, enable. Firmware comes from Ansible, and a
+# USB stick could otherwise change settings.
+wd_usb_access: disable
+wd_usb_auto_config: false
+# Not managed: touch/keyboard back channel (UIBC, on the receiver's Advanced
+# page). Saving that page resends fields the receiver does not report, so
+# Ansible never posts it.
+# UPnP discovery (CMS can find receivers by broadcast): off, the CMS is
+# reached by its DNS name (wd_cms_server).
+wd_upnp_discovery: false
+# Wireless display over LAN (projecting over the network, not Miracast P2P).
+# Off: laptops present over direct Miracast only.
+wd_lan_display_windows10: false
+wd_lan_display_mac_win7: false
+# Firmware Upgrade via USB Autorun: a USB stick with install.img would flash
+# the receiver by itself. Off: firmware comes from Ansible only.
+wd_usb_firmware_autorun: false
+# "Enhanced Miracast P2P security" (Advanced page): a changing P2P passphrase,
+# so a laptop that connected once cannot rejoin the receiver's P2P network.
+wd_enhanced_p2p_security: true
+
+# --- Display ---
+# Resolution. auto takes it from what the TV reports (EDID), which some TVs
+# get wrong, so it is fixed at 1080 (the receiver's maximum). A TV that cannot
+# show 1080p: set wd_max_resolution for that host only in hosts.yml (720 or auto).
+wd_max_resolution: 1080                     # auto, 1080, 720, 480
+# VGA output modes are for VGA adapters only: off.
+wd_vga_mode: disable
+# TV picture fit. 0..25 as shown on the receiver's page ("Adjust TV Screen
+# Size"); the factory value is 25. Change only after checking the picture on
+# the TV with "Just Scan"/"Fit to Screen" set on the TV itself.
+wd_tv_screen_size: 25
+# Let a laptop change the overscan value: no.
+wd_allow_source_overscan: false
+# What the TV shows when nobody is connected: always_on, screensaver, display_off.
+wd_idle_display: screensaver
+wd_idle_seconds: 600
+# HDMI-CEC: let the receiver wake the TV.
+wd_hdmi_cec: true
+# Ready screen: firmware_and_network (shows the IP), firmware, all.
+# firmware hides the IP address from visitors once the receiver is installed.
+wd_ready_screen_info: firmware_and_network
+# Restart every N hours (0 = never; else 6, 8, 10, 12 or 24).
+wd_reboot_every_hours: 0
+
+# --- Pictures ---
+# Upload your own background and screensaver pictures
+# (roles/screenbeam/files/pictures/, see the README there). Off by default:
+# the receiver keeps its factory pictures.
+wd_custom_pictures: false
+
+# --- Network uplink ---
+# ethernet (default) or wifi. The receiver uses Wi-Fi only while its Ethernet
+# cable is unplugged; with a cable in, Ethernet always wins. With wifi,
+# Ansible saves the network name and password on the receiver's Remote
+# Management page; unplug the cable afterwards and the receiver joins it
+# [unverified on a real receiver: see README].
+wd_uplink: ethernet
+# wpa2_psk (one shared password) or peap (PEAP-MSCHAPv2, user name + password
+# checked by RADIUS). EAP-TLS needs certificate uploads: not supported.
+wd_wifi_security: wpa2_psk
+# The network itself lives in the vault (vault.yml.example).
+wd_wifi_ssid: "{{ vault_wifi_displays_ssid | default('') }}"
+wd_wifi_password: "{{ vault_wifi_displays_password | default('') }}"
+wd_wifi_username: "{{ vault_wifi_displays_username | default('') }}"   # peap only
+
+# --- Management ---
+# Connect to the central management server (CMS) at all (firmware 9.15.49.3+).
+wd_cms_enabled: true
+# A DNS name, never an IP, so the server can move by changing the record.
+wd_cms_server: "sbcms.{{ site_domain }}"
+wd_cms_port: 7237
+# Web page reachable over the network (needed by Ansible). "enable", not
+# "auto": auto locks the web page once the receiver joins the CMS.
+wd_web_page: enable
+wd_web_page_via_lan: true
+# Password of the receiver's own Wi-Fi network (the one named SBWD-xxxxxx that
+# opens its web page). The factory default is printed in the public manual.
+# NOT applied yet: in AGO mode (the default) the receiver ignores this field
+# (manual p. 78: NGO only).
+wd_web_wifi_password: "{{ vault_screenbeam_lmi_wifi_password | default('') }}"

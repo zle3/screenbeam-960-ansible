@@ -1,0 +1,31 @@
+# ScreenBeam 960 (SBWD960A) receivers. Settings you may change per site.
+# Fixed platform details (field names, codes) are in roles/screenbeam/defaults/main.yml.
+
+# --- How Ansible reaches these devices ---
+# The receivers run no Python and have no SSH. Every task runs on THIS
+# machine and talks to the receiver's web page (HTTPS, port 443) through
+# roles/screenbeam/files/screenbeam_lmi.py.
+ansible_connection: local
+ansible_python_interpreter: "{{ ansible_playbook_python }}"
+mgmt_port: 443
+
+# Web page login (the user name is always Administrator). Ansible tries
+# screenbeam_admin_password first, then the factory password, so a new
+# receiver works too; the accounts playbook then sets the standard password.
+screenbeam_admin_password: "{{ vault_screenbeam_admin_password }}"
+# Factory default for firmware 9.15.44.0 and newer (public vendor information).
+screenbeam_factory_password: screenbeam
+
+# --- Backups ---
+screenbeam_backup_dir: "{{ backup_dir }}/screenbeam_960"
+# playbooks/snapshot.yml: the receiver's web interface, secrets removed.
+# Git-ignored: the pages are the vendor's code.
+screenbeam_snapshot_dir: "{{ playbook_dir }}/../snapshots/screenbeam-lmi"
+
+# --- Firmware ---
+# Folder holding the vendor downloads, as-is: sb_fw_<version>.zip from
+# https://www.screenbeam.com/products/screenbeam-960/. Only read. The newest
+# zip found is installed; no unpacking needed.
+screenbeam_firmware_dir: "{{ playbook_dir }}/../firmware"
+# Versions a receiver must pass through first, oldest first (none known).
+screenbeam_firmware_waypoints: []

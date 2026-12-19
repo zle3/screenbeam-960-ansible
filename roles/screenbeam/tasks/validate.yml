@@ -1,0 +1,74 @@
+# Check the inventory values this role types into the receiver's page, before
+# anything is sent. Same rules as the receiver's own page.
+
+- name: Check the receiver's address and names
+  ansible.builtin.assert:
+    that:
+      - ansible_host is defined
+      - ansible_host is match('^[A-Za-z0-9][A-Za-z0-9.-]*$')
+      - inventory_hostname is match(screenbeam_hostname_regex)
+      - inventory_hostname | length <= 63
+      - display_name is defined
+      - display_name is match(screenbeam_display_name_regex)
+    fail_msg: >-
+      {{ inventory_hostname }}: needs ansible_host (IP or name), an inventory
+      name sb-<building>-<type>-<number> in lower case (type one of
+      {{ screenbeam_room_types | join(', ') }}), at most 63 characters (it
+      becomes the host name; README "Naming"), and
+      display_name: 1-32 characters, no " or \, no space at either end.
+    quiet: true
+
+- name: Check the settings that come from group_vars
+  ansible.builtin.assert:
+    that:
+      - site_timezone in screenbeam_timezones
+      - wd_sharing_mode in ['single', 'quick_switch']
+      - wd_pin_type in ['random', 'static']
+      - wd_pin_digits | int in [4, 8]
+      - wd_idle_display in ['always_on', 'screensaver', 'display_off']
+      - wd_idle_seconds | int >= 1 and wd_idle_seconds | int <= 9999
+      - wd_tv_screen_size | int >= 0 and wd_tv_screen_size | int <= 25
+      - wd_ready_screen_info in ['firmware_and_network', 'firmware', 'all']
+      - wd_reboot_every_hours | int in [0, 6, 8, 10, 12, 24]
+      - wd_web_page in ['auto', 'enable', 'disable']
+      - wd_usb_access in ['disable', 'firmware_only', 'enable']
+      - wd_max_resolution | string in ['auto', '1080', '720', '480']
+      - wd_vga_mode | string in ['disable', '1080', '720', '480']
+      - wd_cms_server is match(screenbeam_server_regex)
+      - wd_cms_port | int >= 1 and wd_cms_port | int <= 65535
+      - site_ntp_primary is match(screenbeam_server_regex)
+    fail_msg: >-
+      A wd_* value in group_vars/wireless_display/vars.yml (or site_timezone /
+      site_ntp_primary) is not one the receiver accepts: see the comments there.
+    quiet: true
+
+# Wi-Fi uplink: the network name and password come from the vault.
+- name: Check the Wi-Fi uplink settings
+  ansible.builtin.assert:
+    that:
+      - wd_uplink in ['ethernet', 'wifi']
+      - wd_uplink == 'ethernet' or wd_wifi_security in ['wpa2_psk', 'peap']
+      - wd_uplink == 'ethernet' or wd_wifi_ssid is match(screenbeam_wifi_ssid_regex)
+      - wd_uplink == 'ethernet' or wd_wifi_password is match(screenbeam_wifi_password_regex)
+      - wd_uplink == 'ethernet' or wd_wifi_security != 'peap' or wd_wifi_username is match(screenbeam_wifi_username_regex)
+    fail_msg: >-
+      wd_uplink must be ethernet or wifi. For wifi, add to the vault
+      (ansible-vault edit inventory/group_vars/all/vault.yml): vault_wifi_displays_ssid (1-32 characters),
+      vault_wifi_displays_password (8-63 characters) and, for peap,
+      vault_wifi_displays_username (letters, digits, . @ _ -).
+    quiet: true
+  no_log: true
+
+# Passwords live in the vault and must match the receiver's own rule.
+- name: Check the admin password (and static PIN)
+  ansible.builtin.assert:
+    that:
+      - vault_screenbeam_admin_password is defined
+      - screenbeam_admin_password is match(screenbeam_password_regex)
+      - wd_pin_type != 'static' or (vault_screenbeam_static_pin | default('')) is match('^[0-9]{' ~ wd_pin_digits ~ '}$')
+    fail_msg: >-
+      Add to the vault (ansible-vault edit inventory/group_vars/all/vault.yml): vault_screenbeam_admin_password
+      (1-16 of A-Z a-z 0-9 - _ @ # $). With wd_pin_type static also
+      vault_screenbeam_static_pin ({{ wd_pin_digits }} digits).
+    quiet: true
+  no_log: true

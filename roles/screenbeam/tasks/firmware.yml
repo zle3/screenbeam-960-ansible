@@ -1,0 +1,47 @@
+# Update the receiver to the newest firmware in screenbeam_firmware_dir:
+# the zips from screenbeam.com as downloaded,
+# sb_fw_<version>.zip. The helper reads install.img out of the zip, checks the
+# version inside it, uploads it like the web page's "Upgrade" button, waits
+# for the receiver to install and restart (about 5 minutes), and checks the
+# new version. The receiver refuses while someone is connected to it.
+# Never unplug a receiver while it updates.
+
+- name: Check required settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Read the current firmware
+  ansible.builtin.include_tasks: lmi.yml
+  vars:
+    lmi_action: info
+
+- name: Look for firmware downloads
+  ansible.builtin.find:
+    paths: "{{ screenbeam_firmware_dir }}"
+    patterns: '^sb_fw_\d+\.\d+\.\d+\.\d+\.zip$'
+    use_regex: true
+  register: fw_files
+
+- name: Plan the update
+  ansible.builtin.include_role:
+    name: firmware_plan
+  vars:
+    fw_regex: '^sb_fw_(\d+\.\d+\.\d+\.\d+)\.zip$'
+    fw_replace: '\1'
+    fw_current: "{{ lmi.cfg_firmware_version }}"
+    fw_waypoints: "{{ screenbeam_firmware_waypoints }}"
+
+- name: Install each version in the plan
+  ansible.builtin.include_tasks: lmi.yml
+  vars:
+    lmi_action: firmware
+    lmi_params:
+      image: "{{ fw_by_version[fw_step] }}"
+      version: "{{ fw_step }}"
+  loop: "{{ fw_plan }}"
+  loop_control:
+    loop_var: fw_step
+
+- name: Report the result
+  ansible.builtin.debug:
+    msg: "{{ ('Updated to ' ~ fw_plan | last) if fw_plan else 'No update needed' }}{{ ' (check mode: nothing uploaded)' if ansible_check_mode and fw_plan else '' }}"
+  changed_when: fw_plan | length > 0

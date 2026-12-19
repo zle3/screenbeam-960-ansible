@@ -1,0 +1,15 @@
+# Save a receiver's web interface, secrets removed, to
+# screenbeam_snapshot_dir/<firmware>/ (default snapshots/, git-ignored), so its
+# pages can be studied offline. One folder per firmware. READ-ONLY on the
+# receiver. The saved pages are the vendor's own code: keep them for
+# yourself, do not publish them.
+#
+# Run:  ansible-playbook playbooks/snapshot.yml --limit <receiver>
+- name: ScreenBeam 960 receivers
+  hosts: screenbeam_960
+  gather_facts: false
+  tasks:
+    - name: Save the web interface
+      ansible.builtin.include_role:
+        name: screenbeam
+        tasks_from: snapshot

@@ -1,0 +1,16 @@
+# Update each receiver to the newest firmware in screenbeam_firmware_dir
+# (sb_fw_<version>.zip from the vendor, as downloaded, not unzipped), through
+# any waypoints. Skips receivers that are already current. Reboots them.
+#
+# Run:  ansible-playbook playbooks/firmware.yml
+# Dry run (shows the plan, uploads nothing):  add --check
+- name: ScreenBeam 960 receivers
+  hosts: screenbeam_960
+  gather_facts: false
+  serial: 1                    # one receiver at a time
+  max_fail_percentage: 0       # one failure stops the whole run
+  tasks:
+    - name: Receiver firmware
+      ansible.builtin.include_role:
+        name: screenbeam
+        tasks_from: firmware

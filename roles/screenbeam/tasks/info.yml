@@ -1,0 +1,13 @@
+# Read the receiver's model, firmware and network details. READ-ONLY.
+
+- name: Check required settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Read the receiver
+  ansible.builtin.include_tasks: lmi.yml
+  vars:
+    lmi_action: info
+
+- name: Show it
+  ansible.builtin.debug:
+    msg: "{{ lmi | dict2items | rejectattr('key', 'equalto', 'login_password_index') | items2dict }}"

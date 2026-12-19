@@ -1,0 +1,21 @@
+*.retry
+__pycache__/
+.venv/
+# Vault: only the example is tracked.
+.vault_pass*
+vault-pass*
+inventory/group_vars/all/vault.yml
+# Output: backups hold Wi-Fi keys and the PIN; reports hold MAC addresses.
+backups/
+reports/
+# Saved web interfaces (playbooks/snapshot.yml): the vendor's own code.
+snapshots/
+# Firmware downloads from the vendor.
+firmware/
+# Your pictures (roles/screenbeam/files/pictures/README.md).
+roles/screenbeam/files/pictures/*.png
+roles/screenbeam/files/pictures/*.jpg
+# Test output.
+tests/work/
+tests/drop/*
+!tests/drop/.gitkeep

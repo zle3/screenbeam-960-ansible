@@ -1,0 +1,26 @@
+# Apply the wanted settings (screenbeam_settings in defaults/main.yml, built
+# from group_vars/wireless_display/ and group_vars/all/site.yml).
+# Changes only the fields that differ, one page of the receiver's web page at
+# a time; some changes (PIN, sharing mode) make the receiver restart, and the
+# helper waits for it. Everything is read back and checked at the end.
+# A second run reports "ok". With --check: shows what would change, changes nothing.
+
+- name: Check required settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Apply settings
+  ansible.builtin.include_tasks: lmi.yml
+  vars:
+    lmi_action: apply
+    lmi_params:
+      settings: >-
+        {{ screenbeam_settings
+           | combine({'cfg_pin_code': vault_screenbeam_static_pin} if wd_pin_type == 'static' else {})
+           | combine(screenbeam_wifi_settings if wd_uplink == 'wifi' else {}) }}
+      images: "{{ screenbeam_images if wd_custom_pictures | bool else {} }}"
+      force_images: "{{ screenbeam_force_images | bool }}"
+
+- name: Show what changed
+  ansible.builtin.debug:
+    msg: "{{ (lmi.diff | combine({'pictures uploaded': lmi.pictures} if lmi.pictures | default([]) else {})) if lmi.changed else 'All settings already as wanted' }}"
+  changed_when: lmi.changed

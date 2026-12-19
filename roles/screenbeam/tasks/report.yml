@@ -1,0 +1,24 @@
+# Set device_report (one CSV row, playbooks/report.yml writes the file).
+# READ-ONLY.
+
+- name: Check required settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Read the receiver
+  ansible.builtin.include_tasks: lmi.yml
+  vars:
+    lmi_action: info
+
+- name: Build the report row
+  ansible.builtin.set_fact:
+    device_report:
+      name: "{{ inventory_hostname }}"
+      display_name: "{{ lmi.cfg_device_name }}"
+      ip: "{{ lmi.cfg_ip_address }}"
+      model: "{{ lmi.cfg_model_name }} 960"
+      hardware: "{{ lmi.cfg_hardware_version }}"
+      firmware: "{{ lmi.cfg_firmware_version }}"
+      wifi_mac: "{{ lmi.cfg_wlan0_mac }}"
+      cms_server: "{{ lmi.cfg_cms_ip_addr }}:{{ lmi.cfg_cms_port }}"
+      factory_password: "{{ 'yes' if lmi.login_password_index == 1 else 'no' }}"
+      location: "{{ device_location | default('') }}"

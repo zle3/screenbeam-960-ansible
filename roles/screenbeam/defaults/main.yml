@@ -1,0 +1,105 @@
+# Fixed details of the ScreenBeam 960 role. Role defaults have the LOWEST
+# priority: site choices belong in inventory/group_vars/wireless_display/
+# (what the receiver should do) and group_vars/screenbeam_960/ (how to reach it).
+#
+# The receiver's web page saves settings as fields named cfg_<x> with coded
+# values. screenbeam_settings below turns the plain choices from group_vars
+# into those codes; files/screenbeam_lmi.py then changes only the fields that
+# differ. Codes were read from the page of firmware 9.15.49.3; the helper stops
+# if a field is missing from the receiver's page (other firmware).
+
+screenbeam_settings:
+  # Device page
+  cfg_device_name_access: "0"                      # 0 = use our own name
+  cfg_device_name: "{{ display_name }}"
+  cfg_hostname: "{{ inventory_hostname }}"
+  cfg_tv_language: en
+  cfg_timezone_item: "{{ screenbeam_timezones[site_timezone] }}"
+  cfg_dsttime: "{{ '1' if site_dst == 'us' else '0' }}"
+  cfg_ntp_server: "{{ site_ntp_primary }}"
+  # Features page
+  cfg_force_disconn: "{{ {'single': '0', 'quick_switch': '1'}[wd_sharing_mode] }}"
+  cfg_force_pin: "{{ '1' if wd_pin_required | bool else '0' }}"
+  cfg_generate_pin: "{{ {'static': '1', 'random': '0'}[wd_pin_type] }}"
+  cfg_each_connect_pin: "{{ '1' if wd_pin_every_connection | bool else '0' }}"
+  cfg_pin_length_type: "{{ {8: '0', 4: '1'}[wd_pin_digits | int] }}"
+  cfg_airplay_mirroring: "{{ '1' if wd_airplay | bool else '0' }}"
+  cfg_overscan: "{{ 25 - (wd_tv_screen_size | int) }}"   # the page lists 0..25 in reverse
+  cfg_runtime_overscan: "{{ '1' if wd_allow_source_overscan | bool else '0' }}"
+  cfg_display_off_type: "{{ {'always_on': '0', 'screensaver': '1', 'display_off': '2'}[wd_idle_display] }}"
+  cfg_display_off_timeout: "{{ wd_idle_seconds }}"
+  cfg_set_cec: "{{ '1' if wd_hdmi_cec | bool else '0' }}"
+  cfg_reboot_time: "{{ wd_reboot_every_hours }}"
+  cfg_max_resolution: "{{ {'auto': '0', '1080': '1', '720': '2', '480': '3'}[wd_max_resolution | string] }}"
+  cfg_vga_mode: "{{ {'disable': '0', '1080': '1', '720': '2', '480': '3'}[wd_vga_mode | string] }}"
+  cfg_default_vga_format: "0"                      # auto
+  cfg_usb_access: "{{ {'disable': '0', 'firmware_only': '1', 'enable': '2'}[wd_usb_access] }}"
+  cfg_usb_auto_config: "{{ '1' if wd_usb_auto_config | bool else '0' }}"
+  cfg_set_infracast: "{{ '1' if wd_lan_display_windows10 | bool else '0' }}"
+  cfg_set_mac_win7_infracast: "{{ '1' if wd_lan_display_mac_win7 | bool else '0' }}"
+  # Firmware Upgrade page
+  cfg_fwupgrade: "{{ '1' if wd_usb_firmware_autorun | bool else '0' }}"
+  # Advanced page
+  cfg_dynamic_ago_passphrase: "{{ '1' if wd_enhanced_p2p_security | bool else '0' }}"
+  # Local management page
+  cfg_show_netinfo_ontv: "{{ {'firmware_and_network': '2', 'firmware': '0', 'all': '1'}[wd_ready_screen_info] }}"
+  cfg_lmi_access: "{{ {'auto': '2', 'enable': '1', 'disable': '0'}[wd_web_page] }}"
+  cfg_lmi_access_via_lan: "{{ '1' if wd_web_page_via_lan | bool else '0' }}"
+  # cfg_wlan1_password (the receiver's own Wi-Fi) is not set: in AGO mode the
+  # receiver ignores it (tried 2026-12-18 on 9.15.49.3; manual p. 78: NGO only).
+  # The value waits in the vault: wd_web_wifi_password.
+  # Remote management page
+  cfg_remote_mgt: "{{ '1' if wd_cms_enabled | bool else '0' }}"   # 9.15.49.3+
+  cfg_cms_ip_addr: "{{ wd_cms_server }}"
+  cfg_cms_port: "{{ wd_cms_port }}"
+  cfg_upnp_discovery: "{{ '1' if wd_upnp_discovery | bool else '0' }}"
+
+# Added to screenbeam_settings only when wd_uplink is wifi (tasks/configure.yml).
+screenbeam_wifi_settings:
+  cfg_wa_network_name: "{{ wd_wifi_ssid }}"
+  cfg_wa_security_type: "{{ {'wpa2_psk': '3', 'peap': '5'}[wd_wifi_security] }}"
+  cfg_wa_security_key: "{{ wd_wifi_password }}"
+  cfg_wa_radius_identity: "{{ wd_wifi_username if wd_wifi_security == 'peap' else '' }}"
+
+# site_timezone (group_vars/all/site.yml) -> the receiver's time zone list
+# entry (info_timezone_list on its page). US zones only; add others as needed.
+screenbeam_timezones:
+  "-10:00": "2"     # Honolulu
+  "-09:00": "4"     # Anchorage
+  "-08:00": "5"     # Pacific Time
+  "-07:00": "6"     # Mountain Time
+  "-06:00": "7"     # Central Time
+  "-05:00": "8"     # Eastern Time
+
+# Values typed into the receiver's page are checked first (validate.yml),
+# with the same rules the page itself uses.
+screenbeam_display_name_regex: '^[A-Za-z0-9~!@#$%^*()_+{}|:?=;'',./\[\]-]([A-Za-z0-9 ~!@#$%^*()_+{}|:?=;'',./\[\]-]{0,30}[A-Za-z0-9~!@#$%^*()_+{}|:?=;'',./\[\]-])?$'
+# Naming standard sb-<building>-<type>-<room number> (lower case; README "Naming").
+# Add your own room types here if needed.
+screenbeam_room_types: [conference, meeting, training, office, inspection, huddle]
+screenbeam_hostname_regex: '^sb-[a-z0-9]+-({{ screenbeam_room_types | join("|") }})-[a-z0-9]+(-[a-z0-9]+)*$'
+screenbeam_password_regex: '^[A-Za-z0-9_@#$-]{1,16}$'
+# Receiver's own Wi-Fi (web page access): WPA2 needs 8+, the page allows 24 at
+# most; characters kept to the admin password's set [unverified: page rule not found].
+screenbeam_web_wifi_password_regex: '^[A-Za-z0-9_@#$-]{8,24}$'
+# Same rules as the receiver's page (Remote Management > Wireless Connection).
+screenbeam_wifi_ssid_regex: '^[A-Za-z0-9 ~!@#$%^*()_+{}|:?=;,./\[\]-]{1,32}$'
+screenbeam_wifi_password_regex: '^[ -~]{8,63}$'
+screenbeam_wifi_username_regex: '^[A-Za-z0-9.@_-]{1,128}$'
+screenbeam_server_regex: '^[A-Za-z0-9]([A-Za-z0-9.-]{0,126}[A-Za-z0-9])?$'
+
+# Pictures uploaded with the Features page while wd_custom_pictures is true
+# (put your own in files/pictures/; files/pictures/make_images.py can make them
+# from a logo). Uploaded once: the
+# receiver then reports cfg_background_custom / cfg_screensaver_custom = 1.
+# To send a new picture, replace the file and run configure.yml with
+# -e screenbeam_force_images=true.
+screenbeam_images:
+  background_image: "{{ role_path }}/files/pictures/background.png"
+  screensaver_image: "{{ role_path }}/files/pictures/screensaver.png"
+screenbeam_force_images: false
+
+# Helper command line. tests/fake.yml points it at the fake receiver (plain http).
+screenbeam_scheme: https
+screenbeam_port: 443
+screenbeam_helper: "{{ role_path }}/files/screenbeam_lmi.py"

@@ -1,0 +1,54 @@
+# Save every value the receiver reports (its get_cfg answer, as JSON) to
+# screenbeam_backup_dir (backups/screenbeam_960/). READ-ONLY on the receiver.
+# The file holds Wi-Fi keys and the PIN: chmod 600 in a chmod 700 folder.
+# The receiver has no restore-from-file; a backup is the record of what was
+# set, to put back by hand or with configure.yml.
+#
+# Optional input: backup_label, e.g. "before".
+
+- name: Check required settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Note that a dry run takes no backup
+  ansible.builtin.debug:
+    msg: "Check mode: no backup taken for {{ inventory_hostname }}."
+  when: ansible_check_mode
+
+- name: Take the backup
+  when: not ansible_check_mode
+  block:
+    - name: Check the backup label
+      ansible.builtin.assert:
+        that: backup_label | default('') is not search('[^A-Za-z0-9_-]')
+        fail_msg: backup_label may only hold letters, digits, dash and underscore.
+        quiet: true
+
+    - name: Pick the backup file name
+      ansible.builtin.set_fact:
+        backup_file: >-
+          {{ screenbeam_backup_dir }}/{{ inventory_hostname }}_{{
+             lookup('ansible.builtin.pipe', 'date +%Y%m%dT%H%M%S') }}{{
+             ('_' ~ backup_label) if backup_label | default('') else '' }}.json
+
+    - name: Make sure the backup folder exists
+      ansible.builtin.file:
+        path: "{{ screenbeam_backup_dir }}"
+        state: directory
+        mode: "0700"
+      run_once: true
+
+    - name: Read every setting
+      ansible.builtin.include_tasks: lmi.yml
+      vars:
+        lmi_action: backup
+
+    - name: Write the backup file
+      ansible.builtin.copy:
+        dest: "{{ backup_file }}"
+        content: "{{ lmi | to_nice_json }}\n"
+        mode: "0600"
+      no_log: true               # content holds Wi-Fi keys
+
+    - name: Show where the backup went
+      ansible.builtin.debug:
+        msg: "Saved {{ backup_file }} (firmware {{ lmi.cfg.cfg_firmware_version | default('?') }})"

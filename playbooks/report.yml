@@ -1,0 +1,49 @@
+# Write reports/wireless_displays_<date>.csv: name, IP, model, firmware,
+# Wi-Fi MAC, CMS server, and whether the factory password is still set.
+# READ-ONLY on the receivers. Output is git-ignored.
+#
+# Run:  ansible-playbook playbooks/report.yml
+- name: ScreenBeam 960 receivers
+  hosts: screenbeam_960
+  gather_facts: false
+  tasks:
+    - name: Read receiver details
+      ansible.builtin.include_role:
+        name: screenbeam
+        tasks_from: report
+
+- name: Write the report
+  hosts: screenbeam_960
+  gather_facts: false
+  vars:
+    report_date: "{{ lookup('ansible.builtin.pipe', 'date +%Y%m%d') }}"
+    report_cols: [name, display_name, location, ip, model, hardware, firmware, wifi_mac, cms_server, factory_password]
+  tasks:
+    - name: Make sure the reports folder exists
+      ansible.builtin.file:
+        path: "{{ reports_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+
+    - name: Write the CSV
+      ansible.builtin.copy:
+        dest: "{{ reports_dir }}/wireless_displays_{{ report_date }}.csv"
+        mode: "0600"
+        content: |
+          {{ report_cols | join(',') }}
+          {% for h in ansible_play_hosts_all if hostvars[h].device_report is defined %}
+          {% set r = hostvars[h].device_report %}
+          {{ report_cols | map('extract', r) | map('string') | map('replace', '"', '') | map('regex_replace', '^(.*)$', '"\1"') | join(',') }}
+          {% endfor %}
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      register: report_written
+
+    - name: Show where the report went
+      ansible.builtin.debug:
+        msg: "Saved {{ report_written.dest }}"
+      run_once: true

@@ -1,0 +1,41 @@
+# Run files/screenbeam_lmi.py once against this receiver and keep its answer
+# in the fact "lmi". Input: lmi_action (info, backup, apply, firmware) and
+# optional lmi_params (dict). Passwords go in on stdin, never on the command
+# line, and the task is no_log; only the parsed answer is shown by callers.
+# In --check mode the helper is run with --check: it reads and compares, but
+# changes nothing on the receiver.
+
+- name: Talk to the receiver's web page ({{ lmi_action }})
+  ansible.builtin.command:
+    argv: >-
+      {{ [ansible_playbook_python, '-I', screenbeam_helper,
+          '--host', ansible_host, '--scheme', screenbeam_scheme,
+          '--port', screenbeam_port | string]
+         + (['--check'] if ansible_check_mode else []) + [lmi_action] }}
+    stdin: >-
+      {{ lmi_params | default({}) | combine({'passwords':
+           [screenbeam_admin_password, screenbeam_factory_password]}) | to_json }}
+  register: lmi_run
+  no_log: true                 # stdin holds the passwords
+  changed_when: false          # judged by the caller from the answer
+  check_mode: false            # the helper itself honours --check
+  failed_when: false           # judged below, where the reason can be shown
+
+- name: Keep the answer
+  ansible.builtin.set_fact:
+    lmi: "{{ lmi_run.stdout | from_json if lmi_run.stdout | default('') is match('^\\{') else {'failed': true, 'msg': lmi_run.stderr | default('no output')} }}"
+  no_log: "{{ lmi_action == 'backup' }}"   # a backup holds Wi-Fi keys
+
+# The helper's messages never contain passwords (secret fields are masked).
+- name: Stop if the receiver could not be handled
+  ansible.builtin.assert:
+    that: lmi_run.rc == 0 and not (lmi.failed | default(false))
+    fail_msg: "{{ inventory_hostname }} ({{ ansible_host }}): {{ lmi.msg | default('unknown error') }}"
+    quiet: true
+
+- name: Warn when the receiver still has the factory password
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }} still uses the factory password: run
+      playbooks/accounts.yml to set the standard one.
+  when: lmi.login_password_index | default(0) == 1

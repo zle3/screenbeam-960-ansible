@@ -1,0 +1,19 @@
+# Example only: dummy values. Copy the lines you need into an encrypted vault:
+#   ansible-vault create inventory/group_vars/all/vault.yml
+# Single quotes keep special characters safe. Never commit the plain file.
+
+# Receivers' web page password (user Administrator). Required.
+# 1-16 characters of A-Z a-z 0-9 - _ @ # $ (the receiver's own rule).
+vault_screenbeam_admin_password: 'CHANGE-ME'
+
+# Only with wd_pin_type: static: the PIN, wd_pin_digits digits.
+# vault_screenbeam_static_pin: '0000'
+
+# Only with wd_uplink: wifi: the network the receivers join.
+# vault_wifi_displays_ssid: 'CHANGE-ME'
+# vault_wifi_displays_password: 'CHANGE-ME'     # 8-63 characters
+# vault_wifi_displays_username: 'CHANGE-ME'     # PEAP only
+
+# Receivers' own management Wi-Fi password (NGO mode only; not applied yet,
+# see the comment on wd_web_wifi_password). 8-24 characters.
+# vault_screenbeam_lmi_wifi_password: 'CHANGE-ME'

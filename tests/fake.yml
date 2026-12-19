@@ -1,0 +1,29 @@
+# Extra vars that point the playbooks at the fake receiver instead of a real
+# one. Used as:  -i tests/inventory/hosts.yml -e @tests/fake.yml
+# Extra vars (-e) beat everything else, so real settings are never used.
+
+# Made-up passwords: the test inventory does not load a vault, so no vault
+# password is needed. Never put a real password here.
+vault_screenbeam_admin_password: fake-sb-pw
+vault_screenbeam_lmi_wifi_password: fake-lmi-wifi-1
+vault_wifi_displays_ssid: Fake Displays
+vault_wifi_displays_password: fake-wifi-psk-123
+
+# The fake receiver (tests/fake/fake_screenbeam.py, plain http).
+screenbeam_scheme: http
+screenbeam_port: 18443
+mgmt_port: 18443
+
+# Pictures: made by tests/run.sh under tests/work/.
+wd_custom_pictures: true
+screenbeam_images:
+  background_image: "{{ playbook_dir }}/../tests/work/background.png"
+  screensaver_image: "{{ playbook_dir }}/../tests/work/screensaver.png"
+
+# Everything the playbooks write goes under tests/work/ (git-ignored), never
+# into the real backups/, reports/ or snapshots/.
+screenbeam_firmware_dir: "{{ playbook_dir }}/../tests/drop"
+backup_dir: "{{ playbook_dir }}/../tests/work/backups"
+screenbeam_backup_dir: "{{ playbook_dir }}/../tests/work/backups/screenbeam_960"
+reports_dir: "{{ playbook_dir }}/../tests/work/reports"
+screenbeam_snapshot_dir: "{{ playbook_dir }}/../tests/work/screenbeam-lmi"

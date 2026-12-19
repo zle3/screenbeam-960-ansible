@@ -1,0 +1,19 @@
+# Bring every receiver to the standard: admin password, a backup of how it is
+# now, settings, then a backup of the result.
+# Firmware is separate (playbooks/firmware.yml): run it first on a new
+# receiver, the settings are written for firmware 9.15.49.3.
+#
+# Run:  ansible-playbook playbooks/site.yml
+- name: Accounts
+  ansible.builtin.import_playbook: accounts.yml
+
+- name: Backup before changes
+  ansible.builtin.import_playbook: backup.yml
+  vars:
+    backup_label: before
+
+- name: Settings
+  ansible.builtin.import_playbook: configure.yml
+
+- name: Backup
+  ansible.builtin.import_playbook: backup.yml

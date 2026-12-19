@@ -1,0 +1,13 @@
+# Check every receiver answers on its web page port (mgmt_port, 443).
+# The probe runs on this machine.
+#
+# Run:  ansible-playbook playbooks/ping.yml
+- name: Check reachability
+  hosts: screenbeam_960
+  gather_facts: false
+  tasks:
+    - name: Wait for the web page port to answer
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host }}"
+        port: "{{ mgmt_port }}"
+        timeout: 5

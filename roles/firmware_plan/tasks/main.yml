@@ -1,0 +1,71 @@
+# Vendor-neutral: turn the firmware files found for one device into an
+# upgrade plan for one device.
+#
+# Input (set by the caller):
+#   fw_files      result of ansible.builtin.find on the firmware folder
+#   fw_regex      regex on the file name; its groups make up the version
+#   fw_replace    how to join those groups, e.g. '\1.\2'
+#   fw_current    version the device runs now
+#   fw_waypoints  versions that must be installed on the way (oldest first)
+# Output:
+#   fw_by_version {version: file path}
+#   fw_target     newest version available
+#   fw_plan       versions to install, in order ([] = already current or no file)
+
+# No file for this device (e.g. already on the newest release, so nothing
+# was downloaded): say so and plan nothing, instead of stopping the run.
+- name: Note when there is no firmware file for this device
+  ansible.builtin.debug:
+    msg: No matching firmware file in the firmware folder, skipping {{ inventory_hostname }}.
+  when: fw_files.files | length == 0
+
+- name: Empty plan by default
+  ansible.builtin.set_fact:
+    fw_plan: []
+
+- name: Plan from the files found
+  when: fw_files.files | length > 0
+  block:
+    # Start empty: facts persist, and the same host may plan more than once.
+    - name: Start a fresh plan
+      ansible.builtin.set_fact:
+        fw_by_version: {}
+
+    - name: Read the version from each file name
+      ansible.builtin.set_fact:
+        fw_by_version: >-
+          {{ fw_by_version | combine({
+               (item.path | basename | regex_replace(fw_regex, fw_replace)): item.path }) }}
+      loop: "{{ fw_files.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
+    # Jinja has no version-aware sort, so walk the list and keep the highest.
+    - name: Pick the newest version
+      ansible.builtin.set_fact:
+        fw_target: >-
+          {%- set ns = namespace(top=fw_by_version.keys() | first) -%}
+          {%- for v in fw_by_version.keys() -%}
+            {%- if v is version(ns.top, '>') -%}{%- set ns.top = v -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.top }}
+
+    # Waypoints strictly between current and target, then the target itself.
+    - name: Build the upgrade plan
+      ansible.builtin.set_fact:
+        fw_plan: >-
+          {{ (fw_waypoints
+              | select('version', fw_current, '>')
+              | select('version', fw_target, '<') | list)
+             + ([fw_target] if fw_target is version(fw_current, '>') else []) }}
+
+    - name: Show the plan
+      ansible.builtin.debug:
+        msg: >-
+          {{ fw_current }} -> {{ fw_plan | join(' -> ') if fw_plan else 'already on ' ~ fw_target ~ ', skipping' }}
+
+    - name: Stop if a waypoint file is missing
+      ansible.builtin.assert:
+        that: item in fw_by_version
+        fail_msg: Waypoint {{ item }} is in the plan but its file is missing from the firmware folder.
+      loop: "{{ fw_plan }}"

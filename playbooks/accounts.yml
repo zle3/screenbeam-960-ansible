@@ -1,0 +1,12 @@
+# Set the standard web page password (user Administrator). On a new receiver
+# it logs in with the factory password first.
+#
+# Run:  ansible-playbook playbooks/accounts.yml
+- name: ScreenBeam 960 receivers
+  hosts: screenbeam_960
+  gather_facts: false
+  tasks:
+    - name: Standard admin password
+      ansible.builtin.include_role:
+        name: screenbeam
+        tasks_from: accounts

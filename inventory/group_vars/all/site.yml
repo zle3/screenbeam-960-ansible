@@ -1,0 +1,20 @@
+# Site-wide settings: apply to every receiver.
+# Ansible loads group_vars/all/ for all hosts.
+
+# Your DNS domain. The receivers' central management server is reached as
+# sbcms.<site_domain> (wd_cms_server in group_vars/wireless_display/vars.yml).
+site_domain: example.com
+
+# NTP server, by name. Needs DNS and outbound UDP 123 from the receivers.
+site_ntp_primary: 0.pool.ntp.org
+
+# Time zone as a UTC offset; must be one of screenbeam_timezones in
+# roles/screenbeam/defaults/main.yml (US zones; add others there).
+site_timezone: "-08:00"
+site_dst: us                        # us = follow US daylight saving time; none = off
+
+# --- Paths on this machine ---
+# CSV reports (playbooks/report.yml).
+reports_dir: "{{ playbook_dir }}/../reports"
+# Settings backups (git-ignored: they contain Wi-Fi keys and the PIN).
+backup_dir: "{{ playbook_dir }}/../backups"

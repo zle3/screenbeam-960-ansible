@@ -1,0 +1,24 @@
+# Save the receiver's web interface (pages, its own scripts and style sheets,
+# get_cfg, get_info_gen) to screenbeam_snapshot_dir/<firmware>/, so pages can
+# be studied and the fake receiver copied without the device.
+# READ-ONLY on the receiver: only config.cgi, get_cfg, get_info_gen and
+# static files are fetched; other .cgi files and ajax actions are only listed
+# (INDEX.json). Every secret value is replaced by <redacted> before writing.
+# With --check: lists what it would save, writes nothing.
+
+- name: Check required settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Save the web interface
+  ansible.builtin.include_tasks: lmi.yml
+  vars:
+    lmi_action: snapshot
+    lmi_params:
+      out_dir: "{{ screenbeam_snapshot_dir }}"
+
+- name: Show what was saved
+  ansible.builtin.debug:
+    msg: >-
+      {{ lmi.dir }}: {{ lmi.files | length }} files{{ ' (check mode: nothing written)' if ansible_check_mode else '' }};
+      not saved: {{ lmi.not_saved | join(', ') or 'none' }};
+      ajax actions seen (not called): {{ lmi.ajax_actions_seen | join(', ') }}
